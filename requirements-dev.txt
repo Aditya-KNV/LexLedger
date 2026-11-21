@@ -1,0 +1,9 @@
+-r services/embedding-service/requirements.txt
+-r services/ingestion-service/requirements.txt
+-r services/retrieval-service/requirements.txt
+-r services/orchestrator-verifier/requirements.txt
+pytest==9.2.0
+hypothesis==6.170.17
+jsonschema==4.26.0
+pyyaml==6.0.4
+ruff==0.17.6
