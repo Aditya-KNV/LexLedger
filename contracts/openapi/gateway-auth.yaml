@@ -1,0 +1,57 @@
+openapi: 3.1.0
+info:
+  title: gateway-auth
+  version: 1.0.0
+  description: >-
+    The public API. Every operation except login needs a bearer token. Bodies of proxied
+    operations are defined in the contract of the owning service.
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+security:
+  - bearer: []
+paths:
+  /api/v1/auth/login:
+    post:
+      summary: Exchange a username and password for a token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, maxLength: 64}
+                password: {type: string, maxLength: 72}
+      responses:
+        "200": {description: "token, role and expiresIn"}
+        "401": {description: invalid credentials}
+        "429": {description: too many attempts}
+  /api/v1/ask:
+    post: {summary: Ask a question (orchestrator-verifier), responses: {"200": {description: cited answer with receipt}}}
+  /api/v1/search:
+    post: {summary: Search a corpus version (retrieval-service), responses: {"200": {description: passages}}}
+  /api/v1/versions:
+    get: {summary: List corpus versions, responses: {"200": {description: versions}}}
+    post: {summary: Create a candidate version (pipeline), responses: {"201": {description: created}}}
+  /api/v1/versions/{tag}:
+    get: {summary: Version status and indexing progress, responses: {"200": {description: version}}}
+  /api/v1/versions/{tag}/promote:
+    post: {summary: Publish a candidate (pipeline), responses: {"200": {description: published}}}
+  /api/v1/versions/{tag}/reject:
+    post: {summary: Roll back a candidate (pipeline), responses: {"200": {description: rejected}}}
+  /api/v1/receipts/{id}:
+    get: {summary: Read a signed receipt, responses: {"200": {description: receipt}}}
+  /api/v1/receipts/{id}/verify:
+    get: {summary: Verify a receipt, responses: {"200": {description: verification report}}}
+  /api/v1/audit/head:
+    get: {summary: Latest audit chain entry, responses: {"200": {description: head}}}
+  /api/v1/audit/verify:
+    get: {summary: Verify the whole audit chain, responses: {"200": {description: result}}}
+  /api/v1/challenges:
+    get: {summary: List challenges (reviewer), responses: {"200": {description: challenges}}}
+    post: {summary: Challenge an answer, responses: {"201": {description: challenge}}}
+  /api/v1/challenges/{id}/decision:
+    post: {summary: Decide a challenge (reviewer), responses: {"200": {description: challenge}}}

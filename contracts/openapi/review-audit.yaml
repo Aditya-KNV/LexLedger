@@ -1,0 +1,47 @@
+openapi: 3.1.0
+info:
+  title: review-audit
+  version: 1.0.0
+  description: >-
+    Internal API. The gateway supplies the X-User-Id and X-User-Role headers; issuing a
+    receipt additionally needs X-Internal-Token.
+paths:
+  /v1/receipts:
+    post:
+      summary: Sign a receipt and append it to the audit log; idempotent on receiptId
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [receiptId, userId, question, answer, mode, sector, corpusTag, corpusCommit, corpusSeq, promptHash, chunks, claims]
+              properties:
+                receiptId: {type: string, format: uuid}
+                userId: {type: string}
+                question: {type: string}
+                answer: {type: string}
+                mode: {type: string}
+                sector: {type: string}
+                corpusTag: {type: string}
+                corpusCommit: {type: string}
+                corpusSeq: {type: integer}
+                promptHash: {type: string}
+                chunks: {type: array, items: {type: object}}
+                claims: {type: array, items: {type: object}}
+      responses:
+        "201": {description: signed receipt}
+        "401": {description: missing internal token}
+  /v1/receipts/{id}:
+    get: {summary: Read a receipt, responses: {"200": {description: receipt}}}
+  /v1/receipts/{id}/verify:
+    get: {summary: Verify signature, chain, passages, Git source and anchors, responses: {"200": {description: report}}}
+  /v1/audit/head:
+    get: {summary: Latest chain entry, responses: {"200": {description: head}}}
+  /v1/audit/verify:
+    get: {summary: Walk the whole chain, responses: {"200": {description: result}}}
+  /v1/challenges:
+    get: {summary: List challenges (reviewer), responses: {"200": {description: challenges}}}
+    post: {summary: Raise a challenge; honours Idempotency-Key, responses: {"201": {description: challenge}}}
+  /v1/challenges/{id}/decision:
+    post: {summary: Uphold or dismiss (reviewer), responses: {"200": {description: challenge}, "409": {description: already decided}}}

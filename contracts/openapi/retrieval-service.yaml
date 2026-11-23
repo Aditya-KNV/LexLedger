@@ -1,0 +1,206 @@
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          title: Detail
+          type: array
+      title: HTTPValidationError
+      type: object
+    Passage:
+      properties:
+        body:
+          title: Body
+          type: string
+        chunkId:
+          title: Chunkid
+          type: integer
+        chunkIndex:
+          title: Chunkindex
+          type: integer
+        contentHash:
+          title: Contenthash
+          type: string
+        docPath:
+          title: Docpath
+          type: string
+        effectiveDate:
+          format: date
+          title: Effectivedate
+          type: string
+        instrument:
+          title: Instrument
+          type: string
+        keywordMatch:
+          title: Keywordmatch
+          type: boolean
+        provisionKey:
+          title: Provisionkey
+          type: string
+        score:
+          title: Score
+          type: number
+        sector:
+          title: Sector
+          type: string
+        similarity:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Similarity
+        status:
+          title: Status
+          type: string
+        title:
+          title: Title
+          type: string
+        validFrom:
+          title: Validfrom
+          type: integer
+        validTo:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Validto
+      required:
+      - chunkId
+      - sector
+      - docPath
+      - provisionKey
+      - chunkIndex
+      - instrument
+      - title
+      - body
+      - contentHash
+      - effectiveDate
+      - status
+      - validFrom
+      - validTo
+      - score
+      - similarity
+      - keywordMatch
+      title: Passage
+      type: object
+    SearchRequest:
+      properties:
+        asOf:
+          anyOf:
+          - maxLength: 64
+            type: string
+          - type: 'null'
+          title: Asof
+        k:
+          default: 5
+          maximum: 20.0
+          minimum: 1.0
+          title: K
+          type: integer
+        query:
+          maxLength: 1000
+          minLength: 3
+          title: Query
+          type: string
+        sector:
+          enum:
+          - law
+          - finance
+          - all
+          title: Sector
+          type: string
+      required:
+      - query
+      - sector
+      title: SearchRequest
+      type: object
+    SearchResponse:
+      properties:
+        results:
+          items:
+            $ref: '#/components/schemas/Passage'
+          title: Results
+          type: array
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - version
+      - results
+      title: SearchResponse
+      type: object
+    ValidationError:
+      properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          title: Location
+          type: array
+        msg:
+          title: Message
+          type: string
+        type:
+          title: Error Type
+          type: string
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+      type: object
+    Version:
+      properties:
+        asOf:
+          format: date
+          title: Asof
+          type: string
+        commit:
+          title: Commit
+          type: string
+        seq:
+          title: Seq
+          type: integer
+        tag:
+          title: Tag
+          type: string
+      required:
+      - seq
+      - tag
+      - commit
+      - asOf
+      title: Version
+      type: object
+info:
+  title: retrieval-service
+  version: 1.0.0
+openapi: 3.1.0
+paths:
+  /v1/search:
+    post:
+      operationId: run_search_v1_search_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Run Search
