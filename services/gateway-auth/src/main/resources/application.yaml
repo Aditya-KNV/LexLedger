@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: gateway-auth
+  mvc:
+    problemdetails:
+      enabled: true
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: 8080
+  shutdown: graceful
+
+gateway:
+  jwt-secret: ${JWT_SECRET:}
+  token-ttl: 1h
+  users:
+    - {name: user, password: "${USER_PASSWORD:}", role: user}
+    - {name: reviewer, password: "${REVIEWER_PASSWORD:}", role: reviewer}
+    - {name: pipeline, password: "${PIPELINE_PASSWORD:}", role: pipeline}
+  upstream:
+    orchestrator: ${ORCHESTRATOR_URL:http://orchestrator-verifier:8000}
+    retrieval: ${RETRIEVAL_URL:http://retrieval-service:8000}
+    ingestion: ${INGESTION_URL:http://ingestion-service:8000}
+    audit: ${AUDIT_URL:http://review-audit:8080}
+    timeout: 45s
+    max-body-bytes: 5242880
+  rate-limits:
+    login: {capacity: 10, per-minute: 20}
+    user: {capacity: 30, per-minute: 60}
+    reviewer: {capacity: 60, per-minute: 120}
+    pipeline: {capacity: 600, per-minute: 3000}
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      path-mapping:
+        prometheus: metrics
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 10ms,25ms,50ms,100ms,200ms,300ms,500ms,1s,2s,5s
+
+logging:
+  structured:
+    format:
+      console: ecs
