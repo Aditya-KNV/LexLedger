@@ -1,0 +1,6 @@
+-r ../../libs/py-common/requirements.txt
+numpy==2.5.5; python_version >= "3.12"
+numpy>=2.0,<2.5; python_version < "3.12"
+onnxruntime==1.32.0; python_version >= "3.12"
+onnxruntime>=1.20; python_version < "3.12"
+tokenizers==0.23.3
