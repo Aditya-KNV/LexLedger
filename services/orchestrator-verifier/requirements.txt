@@ -1,0 +1,2 @@
+-r ../../libs/py-common/requirements.txt
+anthropic==2.14.0
