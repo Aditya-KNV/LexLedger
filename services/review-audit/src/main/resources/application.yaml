@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: review-audit
+  datasource:
+    url: ${DATABASE_JDBC_URL:jdbc:postgresql://localhost:5432/lexledger}
+    username: ${DATABASE_USER:lexledger}
+    password: ${DATABASE_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+      # Start even when Postgres is not up yet; readiness reports the truth.
+      initialization-fail-timeout: -1
+      connection-timeout: 5000
+  mvc:
+    problemdetails:
+      enabled: true
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: 8080
+  shutdown: graceful
+
+audit:
+  signing-private-key: ${SIGNING_PRIVATE_KEY:}
+  signing-public-key: ${SIGNING_PUBLIC_KEY:}
+  internal-token: ${INTERNAL_TOKEN:}
+  corpus-repo: ${CORPUS_REPO_DIR:}
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      path-mapping:
+        prometheus: metrics
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 10ms,25ms,50ms,100ms,200ms,300ms,500ms,1s,2s,5s
+
+logging:
+  structured:
+    format:
+      console: ecs
