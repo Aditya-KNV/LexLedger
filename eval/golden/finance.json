@@ -1,0 +1,12 @@
+[
+  {"id": "fin-kfs", "question": "What must a lender show in the key fact statement?", "expected": [{"doc": "finance/digital-lending-directions.md", "key": "s2"}]},
+  {"id": "fin-cooling", "question": "How long is the cooling-off period for a digital loan?", "expected": [{"doc": "finance/digital-lending-directions.md", "key": "s3"}]},
+  {"id": "fin-disbursal", "question": "Into which account must loan amounts be disbursed?", "expected": [{"doc": "finance/digital-lending-directions.md", "key": "s4"}]},
+  {"id": "fin-grievance", "question": "Within how many days must a lender resolve a complaint?", "expected": [{"doc": "finance/digital-lending-directions.md", "key": "s5"}]},
+  {"id": "fin-penal", "question": "Can penal charges be added to the principal?", "expected": [{"doc": "finance/digital-lending-directions.md", "key": "s6"}]},
+  {"id": "fin-capital", "question": "What is the minimum capital to risk-weighted assets ratio for a bank?", "expected": [{"doc": "finance/prudential-capital-rules.md", "key": "s1"}]},
+  {"id": "fin-liquidity", "question": "What liquid assets must a bank hold for liquidity coverage?", "expected": [{"doc": "finance/prudential-capital-rules.md", "key": "s2"}]},
+  {"id": "fin-exposure", "question": "What is the limit on exposure to a single counterparty?", "expected": [{"doc": "finance/prudential-capital-rules.md", "key": "s3"}]},
+  {"id": "fin-kyc", "question": "How often must records of high risk customers be reviewed?", "expected": [{"doc": "finance/prudential-capital-rules.md", "key": "s4"}]},
+  {"id": "fin-str", "question": "When must a suspicious transaction be reported?", "expected": [{"doc": "finance/prudential-capital-rules.md", "key": "s5"}]}
+]

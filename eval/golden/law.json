@@ -1,0 +1,12 @@
+[
+  {"id": "law-scope", "question": "Which organisations does the Digital Records Act apply to?", "expected": [{"doc": "law/digital-records-act.md", "key": "s1"}]},
+  {"id": "law-consent", "question": "Can a person withdraw consent to the processing of personal data?", "expected": [{"doc": "law/digital-records-act.md", "key": "s3"}]},
+  {"id": "law-access", "question": "Within how many days must a controller answer an access request?", "expected": [{"doc": "law/digital-records-act.md", "key": "s4"}]},
+  {"id": "law-logs", "question": "How long must a controller retain access logs?", "expected": [{"doc": "law/digital-records-act.md", "key": "s5"}]},
+  {"id": "law-breach", "question": "When must a data breach be notified to the Records Authority?", "expected": [{"doc": "law/digital-records-act.md", "key": "s6"}]},
+  {"id": "law-penalty", "question": "What penalty can the Records Authority impose?", "expected": [{"doc": "law/digital-records-act.md", "key": "s8"}]},
+  {"id": "law-cancel", "question": "Can a consumer cancel a contract made online?", "expected": [{"doc": "law/consumer-contracts-code.md", "key": "s3"}]},
+  {"id": "law-refund", "question": "How soon must a trader refund payments after cancellation?", "expected": [{"doc": "law/consumer-contracts-code.md", "key": "s4"}]},
+  {"id": "law-unfair", "question": "Does an unfair term bind the consumer?", "expected": [{"doc": "law/consumer-contracts-code.md", "key": "s5"}]},
+  {"id": "law-delivery", "question": "What is the deadline for a trader to deliver goods?", "expected": [{"doc": "law/consumer-contracts-code.md", "key": "s6"}]}
+]
