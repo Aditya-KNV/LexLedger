@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LexLedger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>LexLedger</h1>
+    <p>Cited answers from versioned regulatory text. Information for a human reviewer, not legal advice.</p>
+    <p id="who" hidden><span></span> <button id="logout" type="button">Sign out</button></p>
+  </header>
+  <main>
+    <p id="error" role="alert" hidden></p>
+
+    <section id="login-panel">
+      <h2>Sign in</h2>
+      <form id="login-form">
+        <label>Account
+          <select name="username">
+            <option value="user">user</option>
+            <option value="reviewer">reviewer</option>
+          </select>
+        </label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <div id="app" hidden>
+      <section>
+        <h2>Ask</h2>
+        <form id="ask-form">
+          <label>Question
+            <input name="question" required minlength="3" maxlength="1000"
+                   placeholder="How long must access logs be kept?">
+          </label>
+          <label>Sector
+            <select name="sector">
+              <option value="law">Law</option>
+              <option value="finance">Finance</option>
+              <option value="all">Both</option>
+            </select>
+          </label>
+          <label>As of corpus version <select name="asOf" id="versions"></select></label>
+          <button type="submit">Ask</button>
+        </form>
+      </section>
+
+      <section id="answer-panel" hidden aria-live="polite">
+        <h2>Answer</h2>
+        <p id="answer-meta" class="meta"></p>
+        <p id="answer"></p>
+        <ol id="citations"></ol>
+        <h3>Receipt</h3>
+        <p class="meta">ID <code id="receipt-id"></code></p>
+        <button id="verify" type="button">Verify receipt</button>
+        <div id="verification"></div>
+        <details>
+          <summary>Challenge this answer</summary>
+          <form id="challenge-form">
+            <label>Reason <textarea name="reason" required maxlength="2000"></textarea></label>
+            <button type="submit">Send to a reviewer</button>
+          </form>
+          <p id="challenge-result"></p>
+        </details>
+      </section>
+
+      <section>
+        <h2>Verify an earlier receipt</h2>
+        <form id="lookup-form">
+          <label>Receipt ID <input name="id" required maxlength="36"></label>
+          <button type="submit">Verify</button>
+        </form>
+        <div id="lookup-result"></div>
+      </section>
+
+      <section id="review-panel" hidden>
+        <h2>Review queue</h2>
+        <button id="refresh-queue" type="button">Refresh</button>
+        <ul id="queue"></ul>
+      </section>
+    </div>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>
