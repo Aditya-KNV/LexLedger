@@ -1,0 +1,196 @@
+# Local development and the quickest way to see the whole system.
+#   python3 scripts/dev_secrets.py && python3 corpus-seed/build.py .corpus-repo
+#   docker compose up -d --build --wait
+name: lexledger
+
+x-python: &python
+  restart: unless-stopped
+  mem_limit: 384m
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+
+x-java: &java
+  restart: unless-stopped
+  mem_limit: 448m
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+
+x-database-url: &database-url postgresql://lexledger:${POSTGRES_PASSWORD:?run scripts/dev_secrets.py}@postgres:5432/lexledger
+
+x-python-health: &python-health
+  test:
+    - CMD
+    - python
+    - -c
+    - "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health/readiness',timeout=3)"
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 10s
+
+x-java-health: &java-health
+  test: [CMD, wget, -qO-, "http://127.0.0.1:8080/health/readiness"]
+  interval: 10s
+  timeout: 5s
+  retries: 18
+  start_period: 20s
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: lexledger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/dev_secrets.py}
+      POSTGRES_DB: lexledger
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, lexledger, -d, lexledger]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    image: lexledger/ingestion-service:${TAG:-dev}
+    command: [python, -m, lexcommon.migrate]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres: {condition: service_healthy}
+    pull_policy: never  # built by the ingestion-service entry below
+    restart: "no"
+
+  embedding-service:
+    <<: *python
+    image: lexledger/embedding-service:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: {SERVICE: embedding-service, MODULE: embedding_service, MODEL: onnx}
+    healthcheck: *python-health
+
+  ingestion-service:
+    <<: *python
+    image: lexledger/ingestion-service:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: {SERVICE: ingestion-service, MODULE: ingestion_service}
+    environment:
+      DATABASE_URL: *database-url
+      EMBEDDING_URL: http://embedding-service:8000
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck: *python-health
+
+  retrieval-service:
+    <<: *python
+    image: lexledger/retrieval-service:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: {SERVICE: retrieval-service, MODULE: retrieval_service}
+    environment:
+      DATABASE_URL: *database-url
+      EMBEDDING_URL: http://embedding-service:8000
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      embedding-service: {condition: service_healthy}
+    healthcheck: *python-health
+
+  orchestrator-verifier:
+    <<: *python
+    image: lexledger/orchestrator-verifier:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: {SERVICE: orchestrator-verifier, MODULE: orchestrator_verifier}
+    environment:
+      RETRIEVAL_URL: http://retrieval-service:8000
+      AUDIT_URL: http://review-audit:8080
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+      ANSWER_MODE: ${ANSWER_MODE:-extractive}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    healthcheck: *python-health
+
+  review-audit:
+    <<: *java
+    image: lexledger/review-audit:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/java.Dockerfile
+      args: {SERVICE: review-audit}
+    environment:
+      DATABASE_JDBC_URL: jdbc:postgresql://postgres:5432/lexledger
+      DATABASE_USER: lexledger
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      SIGNING_PRIVATE_KEY: ${SIGNING_PRIVATE_KEY:?}
+      SIGNING_PUBLIC_KEY: ${SIGNING_PUBLIC_KEY:?}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?}
+      CORPUS_REPO_DIR: /corpus
+    volumes:
+      - ${CORPUS_REPO_PATH:-./.corpus-repo}:/corpus:ro
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck: *java-health
+
+  gateway-auth:
+    <<: *java
+    image: lexledger/gateway-auth:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/java.Dockerfile
+      args: {SERVICE: gateway-auth}
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?}
+      USER_PASSWORD: ${USER_PASSWORD:?}
+      REVIEWER_PASSWORD: ${REVIEWER_PASSWORD:?}
+      PIPELINE_PASSWORD: ${PIPELINE_PASSWORD:?}
+    healthcheck: *java-health
+
+  web-ui:
+    image: lexledger/web-ui:${TAG:-dev}
+    build:
+      context: .
+      dockerfile: web-ui/Dockerfile
+    restart: unless-stopped
+    mem_limit: 64m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:8080"
+    depends_on:
+      gateway-auth: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.15.1
+    mem_limit: 256m
+    volumes:
+      - ./deploy/compose/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:13.2.7
+    mem_limit: 384m
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./deploy/compose/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./deploy/helm/observability/dashboards/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ./deploy/helm/observability/dashboards/lexledger.json:/var/lib/grafana/dashboards/lexledger.json:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3030}:3000"
+
+volumes:
+  pgdata:
