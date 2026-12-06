@@ -1,0 +1,4 @@
+# DELIBERATELY VULNERABLE, for the demonstration of the dependency gate.
+# Nothing installs this file. PyYAML 5.3 has a critical arbitrary-code-execution flaw
+# (CVE-2020-14343).
+PyYAML==5.3
