@@ -1,0 +1,93 @@
+- name: Create the corpus repository (only if absent)
+  ansible.builtin.command: "python3 {{ project_root }}/corpus-seed/build.py {{ project_root }}/.corpus-repo"
+  args:
+    creates: "{{ project_root }}/.corpus-repo/.git"
+
+- name: List the corpus repository refs
+  ansible.builtin.command: "git -C {{ project_root }}/.corpus-repo show-ref"
+  register: corpus_refs
+  changed_when: false
+
+- name: Record what is synced to the node
+  ansible.builtin.copy:
+    content: "{{ corpus_refs.stdout }}\n"
+    dest: "{{ state_dir }}/corpus.refs"
+    mode: "0600"
+  register: refs_file
+
+- name: Check that the node still has the corpus
+  ansible.builtin.command: docker exec minikube test -d /data/lexledger-corpus/.git
+  register: node_corpus
+  changed_when: false
+  failed_when: false
+
+- name: Sync the corpus repository to the node
+  ansible.builtin.command: "bash {{ project_root }}/scripts/sync_corpus_to_minikube.sh {{ project_root }}/.corpus-repo"
+  when: refs_file.changed or node_corpus.rc != 0
+  changed_when: true
+
+- name: Check the observability release
+  ansible.builtin.shell: >-
+    set -o pipefail &&
+    helm template observability {{ project_root }}/deploy/helm/observability -n {{ namespace }} |
+    sha256sum
+  args:
+    executable: /bin/bash
+  register: observability_render
+  changed_when: false
+
+- name: Read the deployed observability checksum
+  ansible.builtin.command: >-
+    helm get values observability -n {{ namespace }} -o json
+  register: observability_values
+  changed_when: false
+  failed_when: false
+
+- name: Install or update the observability stack
+  ansible.builtin.command: >-
+    helm upgrade --install observability {{ project_root }}/deploy/helm/observability
+    -n {{ namespace }} --atomic --timeout 10m
+    --set-string renderChecksum={{ observability_render.stdout.split() | first }}
+  when: >-
+    observability_values.rc != 0 or
+    (observability_values.stdout | from_json | default({}, true)).renderChecksum | default('')
+    != (observability_render.stdout.split() | first)
+  changed_when: true
+
+- name: Find the local registry port
+  ansible.builtin.command: docker port minikube 5000/tcp
+  register: registry_port
+  changed_when: false
+
+- name: Set the registry address
+  ansible.builtin.set_fact:
+    push_registry: "localhost:{{ (registry_port.stdout_lines | first).split(':') | last }}"
+
+- name: Find images already released
+  ansible.builtin.find:
+    paths: "{{ state_dir }}/digests"
+  register: released
+
+- name: Build, scan, sign and push all images (first bring-up only)
+  ansible.builtin.command: "bash {{ project_root }}/scripts/ci/release_all.sh"
+  environment:
+    PUSH_REGISTRY: "{{ push_registry }}"
+    REPORTS: "{{ state_dir }}/reports"
+    DIGESTS: "{{ state_dir }}/digests"
+    COSIGN_KEY: "{{ state_dir }}/cosign.key"
+    COSIGN_PASSWORD: "{{ lookup('env', 'COSIGN_PASSWORD') }}"
+  when: released.matched < 7
+  changed_when: true
+
+# The same script Jenkins uses: it refuses unsigned images and skips a no-op release.
+- name: Verify signatures and deploy the application
+  ansible.builtin.command: "bash {{ project_root }}/scripts/ci/deploy.sh"
+  environment:
+    PUSH_REGISTRY: "{{ push_registry }}"
+    DIGESTS: "{{ state_dir }}/digests"
+    COSIGN_PUB: "{{ state_dir }}/cosign.pub"
+    PREFER_RUNNING: "true"  # never roll back what a later pipeline run deployed
+    VALUES_FILES: >-
+      {{ 'deploy/helm/lexledger/values-lite.yaml' if (lite | bool) else '' }}
+  register: release
+  changed_when: "'release unchanged' not in release.stdout"

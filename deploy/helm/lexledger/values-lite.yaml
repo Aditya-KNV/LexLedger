@@ -1,0 +1,33 @@
+# For an 8 GB laptop: tighter memory ceilings and at most two replicas when scaling.
+postgres:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 384Mi}
+
+services:
+  gateway-auth:
+    resources:
+      requests: {cpu: 50m, memory: 192Mi}
+      limits: {memory: 384Mi}
+  review-audit:
+    resources:
+      requests: {cpu: 50m, memory: 192Mi}
+      limits: {memory: 384Mi}
+  ingestion-service:
+    resources:
+      requests: {cpu: 25m, memory: 80Mi}
+      limits: {memory: 256Mi}
+  embedding-service:
+    resources:
+      requests: {cpu: 100m, memory: 192Mi}
+      limits: {memory: 384Mi}
+    autoscaling: {maxReplicas: 2, cpuPercent: 70}
+  retrieval-service:
+    resources:
+      requests: {cpu: 100m, memory: 80Mi}
+      limits: {memory: 256Mi}
+    autoscaling: {maxReplicas: 2, cpuPercent: 70}
+  orchestrator-verifier:
+    resources:
+      requests: {cpu: 25m, memory: 80Mi}
+      limits: {memory: 256Mi}

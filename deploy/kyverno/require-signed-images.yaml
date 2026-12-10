@@ -1,0 +1,41 @@
+# Optional second check inside the cluster (needs about 512 MiB more memory).
+# Replace the public key with the contents of ~/.lexledger/cosign.pub and the glob with
+# your Docker Hub account. Kyverno must be able to reach the registry over HTTPS, so use
+# this with Docker Hub; the plain-HTTP local registry is verified by deploy.sh instead.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: require-signed-lexledger-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 15
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: lexledger
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "docker.io/REPLACE_ACCOUNT/*"
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            REPLACE_WITH_COSIGN_PUBLIC_KEY
+            -----END PUBLIC KEY-----
+        ctlog:
+          insecureIgnoreTlog: true  # signatures are made offline, without a public log
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: image is not signed with the LexLedger release key

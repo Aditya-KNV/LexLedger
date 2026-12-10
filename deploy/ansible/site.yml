@@ -1,0 +1,16 @@
+# Prepare the host, the cluster, the secrets and the application. Safe to re-run:
+# a second run reports no changes.
+#
+#   ansible-playbook site.yml                       # everything
+#   ansible-playbook site.yml --tags secrets        # one part
+#   ansible-playbook site.yml -e lite=true          # 8 GB laptop
+- name: LexLedger platform
+  hosts: local
+  gather_facts: true
+  environment:
+    PATH: "{{ bin_dir }}:{{ ansible_env.PATH }}"
+  roles:
+    - {role: host_prep, tags: [host]}
+    - {role: cluster_tooling, tags: [cluster]}
+    - {role: secrets, tags: [secrets]}
+    - {role: deploy, tags: [deploy]}

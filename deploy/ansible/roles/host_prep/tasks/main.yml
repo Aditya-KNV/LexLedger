@@ -1,0 +1,18 @@
+- name: Check that the base tools are installed
+  ansible.builtin.command: "which {{ item }}"
+  loop: [docker, git, curl, openssl, python3, tar]
+  changed_when: false
+
+- name: Check that the Docker daemon is usable without sudo
+  ansible.builtin.command: docker info
+  changed_when: false
+
+- name: Create tool and state directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ bin_dir }}", mode: "0755"}
+    - {path: "{{ state_dir }}", mode: "0700"}
+    - {path: "{{ state_dir }}/downloads", mode: "0700"}

@@ -1,0 +1,24 @@
+project_root: "{{ playbook_dir }}/../.."
+bin_dir: "{{ ansible_env.HOME }}/.local/bin"
+state_dir: "{{ ansible_env.HOME }}/.lexledger"
+namespace: lexledger
+
+# Set lite=true on an 8 GB machine.
+lite: false
+minikube_memory: "{{ '4500mb' if (lite | bool) else '8192mb' }}"
+minikube_cpus: 4
+minikube_addons: [ingress, metrics-server, registry]
+
+# Pinned tool versions.
+kubectl_version: v1.37.3
+helm_version: v3.22.1
+cosign_version: v2.6.5
+trivy_version: 0.76.2
+syft_version: 1.57.2
+
+# Optional: keep the secrets in HashiCorp Vault (dev mode) instead of only a local file.
+#   vault server -dev   then   -e vault_enabled=true with VAULT_ADDR and VAULT_TOKEN set
+vault_enabled: false
+vault_addr: "{{ lookup('env', 'VAULT_ADDR') | default('http://127.0.0.1:8200', true) }}"
+vault_token: "{{ lookup('env', 'VAULT_TOKEN') }}"
+vault_path: secret/data/lexledger

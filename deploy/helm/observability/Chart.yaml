@@ -1,0 +1,5 @@
+apiVersion: v2
+name: observability
+description: A lean Prometheus, Grafana, Loki and Alloy stack sized for a laptop
+type: application
+version: 1.0.0

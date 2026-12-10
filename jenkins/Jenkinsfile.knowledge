@@ -1,0 +1,89 @@
+// Knowledge pipeline: when the corpus repository changes, index only the changed files as a
+// candidate version, run the evaluation gate, and publish it only if the gate passes.
+@Library('lexledger') _
+
+pipeline {
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
+    }
+
+    triggers {
+        githubPush()
+        pollSCM('H/2 * * * *')
+    }
+
+    parameters {
+        string(name: 'CORPUS_URL', defaultValue: '', description: 'Git URL of the corpus repository')
+        string(name: 'CORPUS_TAG', defaultValue: '',
+               description: 'Tag to release; empty means the newest tag reachable from the branch')
+        string(name: 'CORPUS_BRANCH', defaultValue: 'main', description: 'Branch to follow')
+    }
+
+    environment {
+        PATH = "${env.HOME}/.local/bin:${env.PATH}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                dir('code') {
+                    checkout scm
+                }
+                dir('corpus') {
+                    checkout([$class: 'GitSCM',
+                              branches: [[name: "*/${params.CORPUS_BRANCH}"]],
+                              userRemoteConfigs: [[url: params.CORPUS_URL]]])
+                    sh 'git fetch --tags --force origin'
+                }
+            }
+        }
+
+        stage('Index, evaluate, publish') {
+            steps {
+                script {
+                    env.RELEASE_TAG = params.CORPUS_TAG ?: sh(
+                        script: "git -C corpus describe --tags --abbrev=0 --match 'v*'",
+                        returnStdout: true).trim()
+                }
+                withCredentials([
+                    string(credentialsId: 'lexledger-pipeline-password', variable: 'PIPELINE_PASSWORD')
+                ]) {
+                    sh '''
+                        bash code/scripts/sync_corpus_to_minikube.sh "$WORKSPACE/corpus"
+                        cd code
+                        bash scripts/ci/with_port_forward.sh python3 scripts/corpus_release.py \
+                            --repo "$WORKSPACE/corpus" --tag "$RELEASE_TAG" \
+                            --report "reports/gate-$RELEASE_TAG.json"
+                    '''
+                }
+            }
+        }
+
+        stage('Anchor audit chain') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'lexledger-pipeline-password', variable: 'PIPELINE_PASSWORD')
+                ]) {
+                    sh '''
+                        cd code
+                        bash scripts/ci/with_port_forward.sh python3 scripts/anchor_chain_head.py \
+                            --repo "$WORKSPACE/corpus"
+                        bash scripts/sync_corpus_to_minikube.sh "$WORKSPACE/corpus"
+                    '''
+                }
+                // To keep anchors off this machine, push them with a write credential:
+                //   git -C corpus push origin 'refs/tags/audit-head/*'
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'code/reports/gate-*.json', allowEmptyArchive: true
+            lexNotify()
+        }
+    }
+}

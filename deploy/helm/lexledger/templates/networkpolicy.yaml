@@ -1,0 +1,38 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- /* Who may call whom. Identity headers are trusted inside the cluster, so this matters. */}}
+{{- $allowed := dict
+  "gateway-auth" (list "web-ui")
+  "orchestrator-verifier" (list "gateway-auth")
+  "retrieval-service" (list "gateway-auth" "orchestrator-verifier")
+  "ingestion-service" (list "gateway-auth")
+  "embedding-service" (list "ingestion-service" "retrieval-service")
+  "review-audit" (list "gateway-auth" "orchestrator-verifier")
+  "postgres" (list "ingestion-service" "retrieval-service" "review-audit")
+}}
+{{- range $target, $callers := $allowed }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $target }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $target }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $callers }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+        {{- end }}
+    {{- if ne $target "postgres" }}
+    # Metrics scraping.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+    {{- end }}
+{{- end }}
+{{- end }}

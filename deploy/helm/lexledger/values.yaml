@@ -1,0 +1,113 @@
+# Defaults target a 16 GB laptop. Layer values-lite.yaml on top for 8 GB machines.
+image:
+  registry: localhost:5000
+  repositoryPrefix: lexledger
+  tag: dev          # used only for services without a digest
+  pullPolicy: IfNotPresent
+
+# Created outside the chart (Ansible "secrets" role). The chart never contains secrets.
+existingSecret: lexledger-secrets
+
+# Set by scripts/ci/deploy.sh to skip releases that change nothing.
+renderChecksum: ""
+
+answerMode: extractive
+
+corpus:
+  # Node directory holding the corpus Git repository (scripts/sync_corpus_to_minikube.sh).
+  # review-audit mounts it read-only; empty disables the Git source check.
+  hostPath: /data/lexledger-corpus
+
+ingress:
+  enabled: true
+  className: nginx
+  host: lexledger.local
+
+networkPolicy:
+  enabled: false    # needs a network plugin that enforces policies, e.g. minikube --cni=calico
+
+postgres:
+  image: pgvector/pgvector:0.8.7-pg16
+  storage: 2Gi
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1024Mi}
+
+# One entry per service. "secretEnv" names keys of the secret exposed as variables;
+# "database" adds the connection settings for the service's runtime.
+services:
+  gateway-auth:
+    runtime: java
+    port: 8080
+    digest: ""
+    secretEnv: [JWT_SECRET, USER_PASSWORD, REVIEWER_PASSWORD, PIPELINE_PASSWORD]
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 512Mi}
+
+  ingestion-service:
+    runtime: python
+    port: 8000
+    digest: ""
+    database: true
+    migrate: true
+    env:
+      EMBEDDING_URL: http://embedding-service:8000
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+
+  embedding-service:
+    runtime: python
+    port: 8000
+    digest: ""
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 512Mi}
+    autoscaling: {maxReplicas: 3, cpuPercent: 70}
+
+  retrieval-service:
+    runtime: python
+    port: 8000
+    digest: ""
+    database: true
+    env:
+      EMBEDDING_URL: http://embedding-service:8000
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {memory: 512Mi}
+    autoscaling: {maxReplicas: 3, cpuPercent: 70}
+
+  orchestrator-verifier:
+    runtime: python
+    port: 8000
+    digest: ""
+    env:
+      RETRIEVAL_URL: http://retrieval-service:8000
+      AUDIT_URL: http://review-audit:8080
+    secretEnv: [INTERNAL_TOKEN]
+    optionalSecretEnv: [ANTHROPIC_API_KEY]
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+
+  review-audit:
+    runtime: java
+    port: 8080
+    digest: ""
+    database: true
+    corpus: true
+    secretEnv: [SIGNING_PRIVATE_KEY, SIGNING_PUBLIC_KEY, INTERNAL_TOKEN]
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 512Mi}
+
+  web-ui:
+    runtime: nginx
+    port: 8080
+    digest: ""
+    env:
+      GATEWAY_URL: http://gateway-auth:8080
+    resources:
+      requests: {cpu: 10m, memory: 16Mi}
+      limits: {memory: 64Mi}

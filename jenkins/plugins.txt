@@ -1,0 +1,8 @@
+workflow-aggregator
+pipeline-groovy-lib
+git
+github
+credentials-binding
+junit
+timestamper
+email-ext

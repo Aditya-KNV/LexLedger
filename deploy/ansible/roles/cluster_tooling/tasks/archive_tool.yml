@@ -1,0 +1,21 @@
+- name: "Download {{ tool.name }} {{ tool.version }}"
+  ansible.builtin.get_url:
+    url: "{{ tool.url }}"
+    checksum: "{{ tool.checksum }}"
+    dest: "{{ state_dir }}/downloads/{{ tool.url | basename }}"
+    mode: "0600"
+  register: download
+
+- name: "Check whether {{ tool.name }} is installed"
+  ansible.builtin.stat:
+    path: "{{ bin_dir }}/{{ tool.name }}"
+  register: installed
+
+- name: "Unpack {{ tool.name }}"
+  ansible.builtin.unarchive:
+    src: "{{ download.dest }}"
+    dest: "{{ bin_dir }}"
+    remote_src: true
+    include: ["{{ tool.member }}"]
+    extra_opts: "{{ ['--strip-components=' ~ tool.strip] if tool.strip else [] }}"
+  when: download.changed or not installed.stat.exists

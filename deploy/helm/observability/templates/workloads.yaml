@@ -1,0 +1,128 @@
+{{- $v := .Values }}
+{{- $apps := dict
+  "prometheus" (dict "image" $v.images.prometheus "port" 9090 "uid" 65534 "sa" "prometheus"
+    "resources" $v.resources.prometheus
+    "args" (list "--config.file=/etc/prometheus/prometheus.yml" "--storage.tsdb.path=/data"
+      (printf "--storage.tsdb.retention.time=%s" $v.retention))
+    "config" (list (dict "name" "prometheus" "path" "/etc/prometheus"))
+    "data" "/data")
+  "loki" (dict "image" $v.images.loki "port" 3100 "uid" 10001
+    "resources" $v.resources.loki
+    "args" (list "-config.file=/etc/loki/loki.yaml")
+    "config" (list (dict "name" "loki" "path" "/etc/loki"))
+    "data" "/loki")
+  "alloy" (dict "image" $v.images.alloy "port" 12345 "uid" 473 "sa" "alloy"
+    "resources" $v.resources.alloy
+    "args" (list "run" "/etc/alloy/config.alloy" "--storage.path=/data"
+      "--server.http.listen-addr=0.0.0.0:12345" "--disable-reporting")
+    "config" (list (dict "name" "alloy" "path" "/etc/alloy"))
+    "data" "/data")
+  "kube-state-metrics" (dict "image" $v.images.kubeStateMetrics "port" 8080 "uid" 65534
+    "sa" "kube-state-metrics" "resources" $v.resources.kubeStateMetrics
+    "args" (list (printf "--namespaces=%s" .Release.Namespace)
+      "--resources=pods,deployments,statefulsets,horizontalpodautoscalers")
+    "config" (list)
+    "data" "")
+  "grafana" (dict "image" $v.images.grafana "port" 3000 "uid" 472
+    "resources" $v.resources.grafana
+    "args" (list)
+    "config" (list (dict "name" "grafana-dashboards" "path" "/var/lib/grafana/dashboards"))
+    "data" "/var/lib/grafana")
+}}
+{{- range $name, $app := $apps }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+        app.kubernetes.io/part-of: observability
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}
+    spec:
+      {{- if $app.sa }}
+      serviceAccountName: {{ $app.sa }}
+      {{- else }}
+      automountServiceAccountToken: false
+      {{- end }}
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $app.uid }}
+        runAsGroup: {{ $app.uid }}
+        fsGroup: {{ $app.uid }}
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: {{ $name }}
+          image: {{ $app.image | quote }}
+          {{- if $app.args }}
+          args:
+            {{- toYaml $app.args | nindent 12 }}
+          {{- end }}
+          ports:
+            - {name: http, containerPort: {{ $app.port }}}
+          {{- if eq $name "grafana" }}
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.existingSecret }}, key: GRAFANA_PASSWORD}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+            - {name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true"}
+          {{- end }}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+          resources:
+            {{- toYaml $app.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if $app.data }}
+            - {name: data, mountPath: {{ $app.data }}}
+            {{- end }}
+            {{- range $app.config }}
+            - {name: {{ .name }}, mountPath: {{ .path }}}
+            {{- end }}
+            {{- if eq $name "grafana" }}
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/datasources/datasources.yml
+              subPath: datasources.yml
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/dashboards/provider.yml
+              subPath: provider.yml
+            {{- end }}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        {{- if $app.data }}
+        - {name: data, emptyDir: {sizeLimit: 1Gi}}
+        {{- end }}
+        {{- range $app.config }}
+        - {name: {{ .name }}, configMap: {name: {{ .name }}}}
+        {{- end }}
+        {{- if eq $name "grafana" }}
+        - {name: provisioning, configMap: {name: grafana-provisioning}}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - {name: http, port: {{ $app.port }}, targetPort: http}
+{{- end }}

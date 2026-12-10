@@ -1,0 +1,169 @@
+{{- range $name, $service := .Values.services }}
+{{- $ctx := dict "root" $ "name" $name "service" $service }}
+{{- $uid := ternary 101 10001 (eq $service.runtime "nginx") }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "lexledger.labels" $ctx | nindent 4 }}
+spec:
+  {{- if not $service.autoscaling }}
+  replicas: {{ $service.replicas | default 1 }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    # Zero downtime: a new pod must be ready before an old one is removed.
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        {{- include "lexledger.labels" $ctx | nindent 8 }}
+      {{- if ne $service.runtime "nginx" }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $service.port | quote }}
+        prometheus.io/path: /metrics
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $uid }}
+        runAsGroup: {{ $uid }}
+        seccompProfile: {type: RuntimeDefault}
+      {{- if $service.migrate }}
+      initContainers:
+        - name: migrate
+          image: {{ include "lexledger.image" $ctx | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: [python, -m, lexcommon.migrate]
+          env:
+            {{- include "lexledger.databaseEnv" $ctx | nindent 12 }}
+          securityContext:
+            {{- include "lexledger.containerSecurity" $ctx | nindent 12 }}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {memory: 192Mi}
+      {{- end }}
+      containers:
+        - name: app
+          image: {{ include "lexledger.image" $ctx | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          ports:
+            - {name: http, containerPort: {{ $service.port }}}
+          env:
+            {{- if $service.database }}
+            {{- include "lexledger.databaseEnv" $ctx | nindent 12 }}
+            {{- end }}
+            {{- range $key, $value := $service.env }}
+            - {name: {{ $key }}, value: {{ $value | quote }}}
+            {{- end }}
+            {{- range $key := $service.secretEnv }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.existingSecret }}, key: {{ $key }}}
+            {{- end }}
+            {{- range $key := $service.optionalSecretEnv }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.existingSecret }}, key: {{ $key }}, optional: true}
+            {{- end }}
+            {{- if eq $name "orchestrator-verifier" }}
+            - {name: ANSWER_MODE, value: {{ $.Values.answerMode | quote }}}
+            {{- end }}
+            {{- if and $service.corpus $.Values.corpus.hostPath }}
+            - {name: CORPUS_REPO_DIR, value: /corpus}
+            {{- end }}
+          {{- if eq $service.runtime "nginx" }}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          {{- else }}
+          # Slow starts are tolerated here, so the other probes can stay strict.
+          startupProbe:
+            httpGet: {path: /health/liveness, port: http}
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet: {path: /health/readiness, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health/liveness, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          {{- end }}
+          lifecycle:
+            # Let the Service stop sending traffic before the process starts to exit.
+            preStop:
+              sleep: {seconds: 5}
+          resources:
+            {{- toYaml $service.resources | nindent 12 }}
+          securityContext:
+            {{- include "lexledger.containerSecurity" $ctx | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if eq $service.runtime "nginx" }}
+            - {name: nginx-conf, mountPath: /etc/nginx/conf.d}
+            {{- end }}
+            {{- if and $service.corpus $.Values.corpus.hostPath }}
+            - {name: corpus, mountPath: /corpus, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}
+        {{- if eq $service.runtime "nginx" }}
+        - name: nginx-conf
+          emptyDir: {sizeLimit: 1Mi}
+        {{- end }}
+        {{- if and $service.corpus $.Values.corpus.hostPath }}
+        - name: corpus
+          hostPath: {path: {{ $.Values.corpus.hostPath }}, type: DirectoryOrCreate}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "lexledger.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - {name: http, port: {{ $service.port }}, targetPort: http}
+{{- with $service.autoscaling }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "lexledger.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  minReplicas: 1
+  maxReplicas: {{ .maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: {{ .cpuPercent }}}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+    scaleDown:
+      stabilizationWindowSeconds: 120
+{{- end }}
+{{- end }}
