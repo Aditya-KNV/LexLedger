@@ -4,6 +4,18 @@ Jenkins runs outside the cluster, on the same Linux (or WSL2) host as Docker and
 with **one executor**. Run `ansible-playbook` first: it installs the tools into
 `~/.local/bin` and creates the secrets in `~/.lexledger`.
 
+## Scripted setup
+
+If Jenkins is already installed as a system service with the plugins below, this does
+steps 1, 3, 4 and 5 (it restarts Jenkins and is safe to re-run):
+
+```bash
+sudo bash scripts/jenkins_setup.sh
+```
+
+It keeps the `jenkins` user, copies the tools to `/usr/local/bin` and reads the corpus from
+`.corpus-repo` in this checkout. The manual steps follow.
+
 ## 1. The Jenkins user
 
 The account running Jenkins needs:

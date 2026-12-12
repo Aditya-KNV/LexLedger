@@ -12,6 +12,8 @@ node_modules/
 .env
 *.key
 secrets/
+# The Ansible role of that name holds task definitions, not secret values.
+!deploy/ansible/roles/secrets/
 .corpus-repo/
 .idea/
 .vscode/

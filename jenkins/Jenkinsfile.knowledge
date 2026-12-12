@@ -35,7 +35,8 @@ pipeline {
                 dir('corpus') {
                     checkout([$class: 'GitSCM',
                               branches: [[name: "*/${params.CORPUS_BRANCH}"]],
-                              userRemoteConfigs: [[url: params.CORPUS_URL]]])
+                              // A triggered build has no typed value, so fall back to the global setting.
+                              userRemoteConfigs: [[url: params.CORPUS_URL ?: env.LEXLEDGER_CORPUS_URL]]])
                     sh 'git fetch --tags --force origin'
                 }
             }

@@ -1,10 +1,10 @@
 - name: Create the corpus repository (only if absent)
-  ansible.builtin.command: "python3 {{ project_root }}/corpus-seed/build.py {{ project_root }}/.corpus-repo"
+  ansible.builtin.command: "python3 '{{ project_root }}/corpus-seed/build.py' '{{ project_root }}/.corpus-repo'"
   args:
     creates: "{{ project_root }}/.corpus-repo/.git"
 
 - name: List the corpus repository refs
-  ansible.builtin.command: "git -C {{ project_root }}/.corpus-repo show-ref"
+  ansible.builtin.command: "git -C '{{ project_root }}/.corpus-repo' show-ref"
   register: corpus_refs
   changed_when: false
 
@@ -22,14 +22,14 @@
   failed_when: false
 
 - name: Sync the corpus repository to the node
-  ansible.builtin.command: "bash {{ project_root }}/scripts/sync_corpus_to_minikube.sh {{ project_root }}/.corpus-repo"
+  ansible.builtin.command: "bash '{{ project_root }}/scripts/sync_corpus_to_minikube.sh' '{{ project_root }}/.corpus-repo'"
   when: refs_file.changed or node_corpus.rc != 0
   changed_when: true
 
 - name: Check the observability release
   ansible.builtin.shell: >-
     set -o pipefail &&
-    helm template observability {{ project_root }}/deploy/helm/observability -n {{ namespace }} |
+    helm template observability '{{ project_root }}/deploy/helm/observability' -n {{ namespace }} |
     sha256sum
   args:
     executable: /bin/bash
@@ -45,7 +45,7 @@
 
 - name: Install or update the observability stack
   ansible.builtin.command: >-
-    helm upgrade --install observability {{ project_root }}/deploy/helm/observability
+    helm upgrade --install observability '{{ project_root }}/deploy/helm/observability'
     -n {{ namespace }} --atomic --timeout 10m
     --set-string renderChecksum={{ observability_render.stdout.split() | first }}
   when: >-
@@ -69,7 +69,7 @@
   register: released
 
 - name: Build, scan, sign and push all images (first bring-up only)
-  ansible.builtin.command: "bash {{ project_root }}/scripts/ci/release_all.sh"
+  ansible.builtin.command: "bash '{{ project_root }}/scripts/ci/release_all.sh'"
   environment:
     PUSH_REGISTRY: "{{ push_registry }}"
     REPORTS: "{{ state_dir }}/reports"
@@ -81,7 +81,7 @@
 
 # The same script Jenkins uses: it refuses unsigned images and skips a no-op release.
 - name: Verify signatures and deploy the application
-  ansible.builtin.command: "bash {{ project_root }}/scripts/ci/deploy.sh"
+  ansible.builtin.command: "bash '{{ project_root }}/scripts/ci/deploy.sh'"
   environment:
     PUSH_REGISTRY: "{{ push_registry }}"
     DIGESTS: "{{ state_dir }}/digests"
