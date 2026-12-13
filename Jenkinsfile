@@ -28,6 +28,8 @@ pipeline {
 
     environment {
         PATH = "${env.HOME}/.local/bin:${env.PATH}"
+        // This Jenkins runs on an 8 GB laptop; remove on a 16 GB machine.
+        VALUES_FILES = 'deploy/helm/lexledger/values-lite.yaml'
     }
 
     stages {

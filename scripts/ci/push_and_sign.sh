@@ -9,7 +9,13 @@ export COSIGN_PASSWORD="${COSIGN_PASSWORD:-}"
 
 service="$1"
 repository="$(push_image "$service")"
-docker push -q "$repository:$TAG"
+# The local registry can time out while the machine is busy; layers already sent are kept.
+for attempt in 1 2 3; do
+    docker push -q "$repository:$TAG" && break
+    [[ $attempt -lt 3 ]] || { echo "could not push $repository:$TAG" >&2; exit 1; }
+    echo "push failed; retrying in 30 seconds" >&2
+    sleep 30
+done
 digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' \
     "$repository:$TAG" | grep -F "${repository#docker.io/}@" | head -n1 | cut -d@ -f2)"
 [[ "$digest" == sha256:* ]] || { echo "could not determine the digest of $repository" >&2; exit 1; }
