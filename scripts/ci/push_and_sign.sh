@@ -4,6 +4,8 @@
 source "$(dirname "$0")/lib.sh"
 require docker cosign
 : "${COSIGN_KEY:?path to the cosign private key}"
+# Jenkins drops variables with empty values, and cosign then prompts for the password.
+export COSIGN_PASSWORD="${COSIGN_PASSWORD:-}"
 
 service="$1"
 repository="$(push_image "$service")"
