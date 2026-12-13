@@ -6,8 +6,7 @@
 ARG MODEL=none
 
 FROM python:3.12-slim AS base
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 
 FROM base AS builder
 ARG SERVICE
@@ -50,6 +49,9 @@ FROM model-${MODEL} AS model
 FROM base AS runtime
 ARG SERVICE
 ARG MODULE
+# OS security fixes. A new OS_REFRESH value reruns this layer instead of reusing the cache.
+ARG OS_REFRESH
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN python -m pip uninstall -y pip
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=model /opt/model /opt/model

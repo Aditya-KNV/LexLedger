@@ -12,6 +12,8 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -q -DskipTests pac
     && java -Djarmode=tools -jar target/app.jar extract --layers --destination /out
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
+# A new OS_REFRESH value reruns the upgrade instead of reusing the cache.
+ARG OS_REFRESH
 RUN apk upgrade --no-cache && adduser -D -H -u 10001 app
 WORKDIR /app
 # Most stable layers first, so a code change re-uploads only the last one.

@@ -5,7 +5,8 @@ source "$(dirname "$0")/lib.sh"
 require docker
 
 service="$1"
-args=()
+# --pull only notices a new base image, so refresh the OS package upgrade once a day.
+args=(--build-arg "OS_REFRESH=$(date -u +%F)")
 if is_python "$service"; then
     dockerfile=docker/python.Dockerfile
     args+=(--build-arg "SERVICE=$service" --build-arg "MODULE=${service//-/_}")
