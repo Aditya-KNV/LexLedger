@@ -83,7 +83,7 @@
 - name: Verify signatures and deploy the application
   ansible.builtin.command: "bash '{{ project_root }}/scripts/ci/deploy.sh'"
   environment:
-    PUSH_REGISTRY: "{{ push_registry }}"
+    PUSH_REGISTRY: "{{ lookup('env', 'PUSH_REGISTRY') or push_registry }}"
     DIGESTS: "{{ state_dir }}/digests"
     COSIGN_PUB: "{{ state_dir }}/cosign.pub"
     PREFER_RUNNING: "true"  # never roll back what a later pipeline run deployed

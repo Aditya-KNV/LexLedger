@@ -13,7 +13,7 @@ retention: 24h
 
 resources:
   prometheus: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 512Mi}}
-  grafana: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 384Mi}}
+  grafana: {requests: {cpu: 50m, memory: 256Mi}, limits: {memory: 768Mi}}
   loki: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 448Mi}}
   alloy: {requests: {cpu: 25m, memory: 96Mi}, limits: {memory: 192Mi}}
   kubeStateMetrics: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 96Mi}}
