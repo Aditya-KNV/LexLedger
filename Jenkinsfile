@@ -18,9 +18,9 @@ pipeline {
     }
 
     parameters {
-        choice(name: 'REGISTRY', choices: ['local', 'dockerhub'],
+        choice(name: 'REGISTRY', choices: ['dockerhub', 'local'],
                description: 'local = minikube registry add-on (works offline)')
-        string(name: 'DOCKERHUB_ACCOUNT', defaultValue: '', description: 'For dockerhub only')
+        string(name: 'DOCKERHUB_ACCOUNT', defaultValue: 'praneethem', description: 'For dockerhub only')
         booleanParam(name: 'BUILD_ALL', defaultValue: false, description: 'Rebuild every service')
         booleanParam(name: 'DEMO_VULNERABLE_DEP', defaultValue: false,
                      description: 'Include the seeded vulnerable dependency; the build fails')
