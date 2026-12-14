@@ -25,7 +25,7 @@ class VersionNotFound(Exception):
     pass
 
 
-def idempotency_key(*parts: str) -> str:
+def idempotency_key(*parts: str | int) -> str:
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -107,7 +107,8 @@ def create_candidate(
                 conn,
                 version["seq"],
                 "index_file",
-                idempotency_key("index_file", commit_sha, change.path, digest),
+                # The version is part of the key: a new tag may point to an older commit.
+                idempotency_key("index_file", version["seq"], commit_sha, change.path, digest),
                 {"path": change.path, "content": change.content},
             )
     return version, True
@@ -160,7 +161,7 @@ def apply_file(conn: Connection, version: dict, path: str, chunks: list[Chunk]) 
             conn,
             seq,
             "embed_chunk",
-            idempotency_key("embed_chunk", version["commit_sha"], chunk.row_hash),
+            idempotency_key("embed_chunk", seq, version["commit_sha"], chunk.row_hash),
             {"provision_id": inserted["id"]},
         )
 

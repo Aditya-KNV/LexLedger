@@ -101,6 +101,29 @@ def test_reject_restores_previous_state_and_tag_can_be_retried(clean_db):
     assert created and version["status"] == "candidate"
 
 
+def test_new_version_at_an_older_commit_creates_its_own_jobs(clean_db):
+    old = {"law/a.md": doc("Fee", "The fee is ten.")}
+    publish(clean_db, "v1", "a", None, old)
+    publish(clean_db, "v2", "b", "a",
+            {"law/a.md": doc("Fee", "The fee is a million.")}, as_of=date(2025, 1, 1))
+    # v3 reverts to the text of v1 by tagging v1's commit again.
+    version, created = create(clean_db, "v3", "a", "b", old, as_of=date(2025, 6, 1))
+    assert created
+    with clean_db.connection() as conn:
+        jobs = conn.execute(
+            "SELECT kind FROM jobs WHERE version_seq = %s", (version["seq"],)
+        ).fetchall()
+    assert jobs == [{"kind": "index_file"}]
+    drain(clean_db)
+    with clean_db.connection() as conn:
+        progress = repo.version_progress(conn, version["seq"])
+        assert (progress["added"], progress["closed"], progress["dead"]) == (1, 1, 0)
+        assert repo.promote(conn, "v3", 1.0, {})["status"] == "published"
+    assert "ten" in find(clean_db, "v3", "fee")[0]["body"]
+    assert "ten" in find(clean_db, None, "fee")[0]["body"]
+    assert "million" in find(clean_db, "v2", "fee")[0]["body"]
+
+
 def test_creation_is_idempotent_and_guards_the_base(clean_db):
     files = {"law/a.md": doc("Fee", "The fee is ten.")}
     _, first = create(clean_db, "v1", "a", None, files)

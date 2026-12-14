@@ -121,7 +121,7 @@ try {
                 Secret.fromString(read(file))))
     }
     // The pipeline expects the ID "dockerhub"; reuse an existing Docker Hub login.
-    def hub = find('dockerhub-credentials')
+    def hub = ['dockerhub-credentials', 'dockerhub-creds'].findResult { find(it) }
     if (hub && !find('dockerhub')) {
         save(new UsernamePasswordCredentialsImpl(CredentialsScope.GLOBAL, 'dockerhub',
                 'LexLedger', hub.username, hub.password.plainText))

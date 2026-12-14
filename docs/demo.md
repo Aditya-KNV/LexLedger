@@ -24,7 +24,7 @@ published again; to rehearse from scratch delete the database volume.
 | 1 | Healthy cluster | `kubectl -n lexledger get pods,hpa`; Grafana dashboard *LexLedger*, logs panel |
 | 2 | Code change to cluster | push a visible change in `web-ui/public/index.html`; watch Jenkins; keep refreshing the UI during the rolling update |
 | 3 | Cited, verifiable answer | UI: "How long must a controller retain access logs?" then *Verify receipt* |
-| 4 | Knowledge release | `python3 scripts/corpus_release.py --tag v2025.1` (or push the tag for Jenkins): one changed file. Ask "When must a data breach be notified?" as of `v2024.2` and `v2025.1` (72 h, 48 h) |
+| 4 | Knowledge release | `python3 scripts/corpus_release.py --tag v2025.1`, or *Build with Parameters* on `lexledger-knowledge` with `CORPUS_TAG=v2025.1` (the tag is on `demo/amendment`, so a build that follows `main` with an empty tag releases `v2024.2`): one changed file. Ask "When must a data breach be notified?" as of `v2024.2` and `v2025.1` (72 h, 48 h) |
 | 5 | Bad amendment blocked | `python3 scripts/corpus_release.py --tag v2025.2-bad`: the gate fails, `v2025.1` stays live |
 | 6 | Supply chain | `bash scripts/demo/unsigned_image.sh` (refused); run the Jenkins job with `DEMO_VULNERABLE_DEP` (fails at the dependency scan) |
 | 7 | Tampering | `bash scripts/demo/tamper_audit.sh tamper k8s`, verify the receipt (`INVALID`), then `restore k8s` |

@@ -58,6 +58,10 @@ Install the plugins listed in [plugins.txt](plugins.txt).
 | `lexledger-pipeline-password` | Secret text | `PIPELINE_PASSWORD` from the same file |
 | `dockerhub` | Username with password | Docker Hub user and access token (Docker Hub only) |
 
+The setup script copies an existing `dockerhub-credentials` or `dockerhub-creds` login to
+`dockerhub`. Images pushed to Docker Hub must be public: the chart sets no image pull
+secret. The first build after changing the registry or account rebuilds every service.
+
 ## 5. Jobs
 
 | Job | Type | Script path | SCM |
@@ -66,11 +70,18 @@ Install the plugins listed in [plugins.txt](plugins.txt).
 | `lexledger-knowledge` | Pipeline from SCM | `jenkins/Jenkinsfile.knowledge` | code repository, parameter `CORPUS_URL` |
 
 For the knowledge job, also trigger on the corpus repository: add its webhook, or rely on
-Poll SCM. Jenkins learns the triggers and parameters after the first manual run.
+Poll SCM. Jenkins learns the triggers and parameters after the first manual run. A
+triggered build releases the newest `v*` tag reachable from `CORPUS_BRANCH`; pushing only a
+tag does not trigger it. To release a tag from another branch (such as `v2025.1` on
+`demo/amendment`), run *Build with Parameters* with `CORPUS_TAG`.
 
 ## 6. Triggers and email
 
-- GitHub webhook: `https://<tunnel-or-host>/github-webhook/`. If GitHub cannot reach the
-  laptop, nothing needs changing: Poll SCM runs every two minutes.
+- GitHub webhook: `https://<tunnel-or-host>/github-webhook/` (content type
+  `application/json`, event *push*). Set *Jenkins URL* (*Manage Jenkins > System*) to the
+  same public address, and give the webhook a secret that is also added under *GitHub >
+  Shared secrets*, so Jenkins accepts only GitHub's requests. A `localhost` URL cannot
+  receive webhooks. If GitHub cannot reach the laptop, nothing needs changing: Poll SCM runs
+  every two minutes.
 - Set the global environment variable `NOTIFY_EMAIL` and configure *Extended E-mail
   Notification* with your SMTP server. Without it the pipelines skip email.
