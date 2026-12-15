@@ -85,7 +85,7 @@ bash scripts/ci/test.sh   # lint, Python and Java tests against a disposable Pos
 |---|---|
 | `services/` | `gateway-auth`, `review-audit` (Spring Boot); `ingestion-service`, `embedding-service`, `retrieval-service`, `orchestrator-verifier` (FastAPI) |
 | `libs/py-common/` | logging, metrics, database access and SQL migrations |
-| `web-ui/` | static pages served by Nginx |
+| `web-ui/` | static pages served by nginx |
 | `corpus-seed/` | generator of the corpus repository |
 | `eval/` | golden questions and the evaluation gate |
 | `scripts/` | release, smoke, load, demo and pipeline scripts |
