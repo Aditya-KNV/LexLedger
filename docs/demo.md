@@ -66,3 +66,5 @@ without it the connection fails. Both produce the fallback.
 
 Record one full run beforehand (steps 2, 3, 6, 7 and the Grafana dashboard). If memory is
 short, close the Compose stack and use the lite profile.
+
+<!-- SCM polling verification -->
