@@ -59,7 +59,7 @@ python3 scripts/corpus_release.py --tag v2024.1
 Notes:
 
 - `minikube_memory` applies only when a cluster is created. To resize an existing cluster
-  run `minikube delete` first (this removes everything in it).
+  run `minikube delete` first (this removes everything in it)..
 - On Windows drives Ansible ignores `ansible.cfg`, hence the explicit `-i`.
 
 Then set up Jenkins: [jenkins/README.md](jenkins/README.md).
