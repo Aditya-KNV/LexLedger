@@ -20,7 +20,7 @@ two Jenkins pipelines to a local Kubernetes cluster.
 
 Needs Docker with Compose, Python 3.11+, Git, and about 3 GB of free memory and 8 GB of
 free disk. On Windows, run these inside WSL2. The disk used by WSL2 and Docker grows on the
-Windows drive and does not shrink by itself.
+Windows drive and does not shrink by itself..
 
 ```bash
 python3 scripts/dev_secrets.py              # random secrets into .env
