@@ -11,7 +11,7 @@ two Jenkins pipelines to a local Kubernetes cluster.
   re-checked against the corpus repository.
 - **Secured delivery**: SBOM, vulnerability gate and Cosign signature for every image;
   the deploy step refuses unsigned images.
-- **Offline by default**: answers are extractive and need no language model.
+- **Offline by default**: answers are extractive and need no language model..
 
 > The bundled corpus is **fictional**, written for demonstration. Nothing here is law or
 > legal advice.
